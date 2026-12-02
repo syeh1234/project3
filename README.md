@@ -23,16 +23,18 @@ python -m pip install -r requirements.txt
 python webapp.py
 ```
 
-Open http://127.0.0.1:8000. Stop the server with Ctrl+C.
+Before starting the server, download the prepared figure image archive and extract it into `data/playtest/images/`:
+
+```bash
+mkdir -p data/playtest/images
+unzip -o ~/Downloads/figure_images_repo.zip -d data/playtest/images
+```
+
+Then run `python webapp.py`, open http://127.0.0.1:8000, and stop the server with Ctrl+C.
 
 ## Add your own figures
 
-The playtest website reads only:
-
-```text
-data/playtest/figures.json
-data/playtest/images/
-```
+The playtest website reads the curated manifest at `data/playtest/figures.json.gz.b64` (with `figures.json` taking precedence if you create a local override) and the image files in `data/playtest/images/`.
 
 1. Put each figure image in `data/playtest/images/`.
 2. Use one paper entry in the top-level `papers` object and one figure entry per image in the `figures` array.
