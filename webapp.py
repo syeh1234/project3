@@ -5,6 +5,8 @@ Playtest data lives in data/playtest/ and is independent of the PMC pipeline.
 """
 
 import argparse
+import base64
+import gzip
 import json
 import mimetypes
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -21,11 +23,21 @@ PLAYTEST_IMAGES = PLAYTEST_DIR / "images"
 
 def _records():
     """Load manually curated records and adapt them to the gallery's UI schema."""
-    if not PLAYTEST_JSON.exists():
-        return []
+    payload = None
+    if PLAYTEST_JSON.exists():
+        with PLAYTEST_JSON.open(encoding="utf-8") as handle:
+            payload = json.load(handle)
 
-    with PLAYTEST_JSON.open(encoding="utf-8") as handle:
-        payload = json.load(handle)
+    # The full curated manifest is stored as a compact gzip/base64 text file
+    # in Git to avoid an oversized pretty-printed JSON commit. It is expanded
+    # automatically when the ordinary local manifest is still empty.
+    if not payload:
+        packed = PLAYTEST_DIR / "figures.json.gz.b64"
+        if packed.exists():
+            compressed = base64.b64decode(packed.read_text(encoding="ascii"))
+            payload = json.loads(gzip.decompress(compressed).decode("utf-8"))
+    if payload is None:
+        return []
 
     papers = payload.get("papers", {}) if isinstance(payload, dict) else {}
     rows = payload.get("figures", []) if isinstance(payload, dict) else payload
