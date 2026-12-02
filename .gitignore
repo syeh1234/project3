@@ -19,6 +19,7 @@ data/*
 !data/playtest/
 data/playtest/*
 !data/playtest/figures.json
+!data/playtest/figures.json.gz.b64
 !data/playtest/images/
 data/playtest/images/*
 !data/playtest/images/.gitkeep
