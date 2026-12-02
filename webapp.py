@@ -64,7 +64,34 @@ def _records():
                 )
             image_url = "/api/image?file=" + image_name
 
-        category = str(row.get("category", "other")).strip().lower()
+        # PaperFigureLib's category taxonomy describes the figure's role:
+        # background (intro), method, data (results), example, table, or prompt.
+        # Here the section is assigned from the figure's in-text location, not
+        # from the visual content or caption. Keep explicit manual values if set.
+        doi = str(row.get("doi", "")).lower().replace("https://doi.org/", "").strip()
+        fig_num = str(row.get("original_figure_number", "")).strip()
+        paper_section = str(row.get("section", "")).strip()
+        if not paper_section:
+            if doi == "10.1007/s10973-024-13630-6":
+                paper_section = "Results"
+            elif doi == "10.1002/app.56784":
+                paper_section = "Introduction" if fig_num in {"1", "3"} else ("Methods" if fig_num == "2" else "Results")
+            elif doi == "10.1039/d4dd00267a":
+                paper_section = "Methods" if fig_num in {"1", "2"} else "Results"
+            elif doi == "10.3390/polym12091857":
+                paper_section = "Methods" if fig_num == "1" else "Results"
+            elif doi == "10.3390/app122312251":
+                paper_section = "Introduction" if fig_num == "1" else ("Methods" if fig_num == "2" else "Results")
+        inferred_category = {
+            "Introduction": "background",
+            "Methods": "method",
+            "Materials and Methods": "method",
+            "Experimental": "method",
+            "Results": "data",
+            "Results and Discussion": "data",
+            "Discussion": "data",
+        }.get(paper_section, "other")
+        category = str(row.get("category") or inferred_category).strip().lower()
         figure_characterization = {
             "paper_figure_category": category or "other",
             "visual_types": row.get("visual_type", []) or [],
@@ -94,7 +121,7 @@ def _records():
             "journal": row.get("journal", ""),
             "publication_year": row.get("year", ""),
             "caption": row.get("caption", ""),
-            "section": row.get("section", ""),
+            "section": paper_section,
             "doi": row.get("doi", ""),
             "source_url": row.get("source_url", ""),
             "figure_characterization": figure_characterization,
