@@ -34,10 +34,11 @@ data/playtest/figures.json
 data/playtest/images/
 ```
 
-1. Put each selected figure image in `data/playtest/images/`.
-2. Add one object per figure to `data/playtest/figures.json`.
-3. Set the `image` value to the image's filename, not an absolute path.
-4. Refresh the website.
+1. Put each figure image in `data/playtest/images/`.
+2. Use one paper entry in the top-level `papers` object and one figure entry per image in the `figures` array.
+3. Set each figure's `paper_id` to the matching key in `papers`, and set `image` to the image filename (not a path).
+4. Leave visual-label fields empty until you are ready to classify the figure.
+5. Refresh the website.
 
 Example record:
 
@@ -68,7 +69,7 @@ Example record:
 ]
 ```
 
-All fields other than `figure_id` and `image` are optional. Multi-label fields accept either a list of strings or a single string. Use the existing category values `background`, `method`, `data`, `example`, `prompt`, `table`, and `other` for the category filter. The other filter values are populated from the labels you enter.
+The playtest manifest can store paper-level fields once under `papers`; each figure then references that paper using `paper_id`. Figure-level fields such as `caption`, `original_figure_number`, and the visual-label fields belong under `figures`. Multi-label fields accept either a list of strings or a single string. Use the existing category values `background`, `method`, `data`, `example`, `prompt`, `table`, and `other` for the category filter. The other filter values are populated from the labels you enter.
 
 The image files and curated dataset are local playtest materials. They are intentionally not committed to Git by default; add your own files locally after cloning. Check the original publication's permissions before sharing or distributing figure images with participants.
 
