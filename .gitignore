@@ -13,8 +13,15 @@ env/
 .env.*
 !.env.example
 
-# Generated research data (article XML, figure images, JSONL metadata)
-data/
+# Generated data is local by default. Keep the playtest manifest tracked,
+# but do not commit user-supplied figure images unless intentionally changed.
+data/*
+!data/playtest/
+data/playtest/*
+!data/playtest/figures.json
+!data/playtest/images/
+data/playtest/images/*
+!data/playtest/images/.gitkeep
 
 # Test, build, and editor artifacts
 .pytest_cache/
