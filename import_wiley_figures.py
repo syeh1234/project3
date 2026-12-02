@@ -4,9 +4,9 @@
 Run from the FigureLab repository root:
     python import_wiley_figures.py
 
-The script reads images from ./wiley_figures/, copies them into
-data/playtest/images/, and updates the compressed curated manifest.
-It validates the complete 1–21 sequence before changing the manifest.
+The script reads images from ./wiley_figures/, copies matching numbered images
+into data/playtest/images/, and updates the compressed curated manifest.
+It validates all manifest matches before changing the manifest.
 """
 from __future__ import annotations
 
@@ -23,7 +23,6 @@ IMAGE_SOURCE = ROOT / "wiley_figures"
 IMAGE_DEST = ROOT / "data" / "playtest" / "images"
 MANIFEST = ROOT / "data" / "playtest" / "figures.json.gz.b64"
 DOI = "10.1002/app.56784"
-EXPECTED = set(range(1, 22))
 
 
 def normalized_doi(value: object) -> str:
@@ -43,14 +42,11 @@ def main() -> None:
 
     image_by_number = {}
     for path in args.images.iterdir():
-        match = re.fullmatch(r"app56784-fig-(\d{4})-m\\.(jpg|jpeg|png|webp)", path.name, re.I)
+        match = re.fullmatch(r"app56784-fig-(\d{4})-m\.(jpg|jpeg|png|webp)", path.name, re.I)
         if match:
             image_by_number[int(match.group(1))] = path
-
-    if set(image_by_number) != EXPECTED:
-        missing = sorted(EXPECTED - set(image_by_number))
-        extra = sorted(set(image_by_number) - EXPECTED)
-        raise SystemExit(f"Expected figures 1–21. Missing: {missing}; unexpected: {extra}")
+    if not image_by_number:
+        raise SystemExit("No matching Wiley figure images were found.")
 
     compressed = base64.b64decode(MANIFEST.read_text(encoding="ascii").strip())
     payload = json.loads(gzip.decompress(compressed).decode("utf-8"))
@@ -67,14 +63,21 @@ def main() -> None:
         try:
             number = int(str(raw_number).strip())
         except (TypeError, ValueError):
-            continue
+            raise SystemExit(
+                f"Wiley record {row.get('figure_id', '<unknown>')} has no numeric "
+                "original_figure_number. No files or manifest were changed."
+            )
         matches.append((number, row))
 
-    matched_numbers = {number for number, _ in matches}
-    if len(matches) != 21 or matched_numbers != EXPECTED:
+    numbers = [number for number, _ in matches]
+    if not matches:
+        raise SystemExit(f"No manifest records found for DOI {DOI}.")
+    if len(numbers) != len(set(numbers)):
+        raise SystemExit(f"Duplicate Wiley figure numbers in manifest: {numbers}")
+    missing = sorted(set(numbers) - set(image_by_number))
+    if missing:
         raise SystemExit(
-            "Manifest did not contain exactly Wiley figures 1–21 for DOI "
-            f"{DOI}. Found {len(matches)} records with numbers {sorted(matched_numbers)}. "
+            f"Manifest references Wiley figure numbers with no image: {missing}. "
             "No files or manifest were changed."
         )
 
@@ -89,9 +92,12 @@ def main() -> None:
     MANIFEST.write_text(base64.b64encode(gzip.compress(raw, mtime=0)).decode("ascii") + "\n",
                         encoding="ascii")
 
+    unused = sorted(set(image_by_number) - set(numbers))
     print(f"Imported {len(matches)} Wiley figures into {IMAGE_DEST}")
     print(f"Updated {MANIFEST}")
-    print("Restart FigureLab; the Wiley figures should now display in their existing records.")
+    if unused:
+        print(f"Note: image numbers {unused} were not matched to manifest records and were not imported.")
+    print("Restart FigureLab; the imported Wiley figures should now display in their existing records.")
 
 
 if __name__ == "__main__":
