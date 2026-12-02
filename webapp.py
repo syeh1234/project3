@@ -73,19 +73,20 @@ def _records():
         paper_section = str(row.get("section", "")).strip()
         if not paper_section:
             if doi == "10.1007/s10973-024-13630-6":
-                paper_section = "Results"
+                paper_section = "Results and Discussion"
             elif doi == "10.1002/app.56784":
-                paper_section = "Introduction" if fig_num in {"1", "3"} else ("Methods" if fig_num == "2" else "Results")
+                paper_section = "Introduction" if fig_num in {"1", "3"} else ("Materials and Methods" if fig_num == "2" else "Results and Discussion")
             elif doi == "10.1039/d4dd00267a":
-                paper_section = "Methods" if fig_num in {"1", "2"} else "Results"
+                paper_section = "Introduction" if fig_num == "1" else ("Computational Methods" if fig_num == "2" else "Results and Discussion")
             elif doi == "10.3390/polym12091857":
-                paper_section = "Methods" if fig_num == "1" else "Results"
+                paper_section = "Materials and Methods" if fig_num == "1" else "Results and Discussion"
             elif doi == "10.3390/app122312251":
-                paper_section = "Introduction" if fig_num == "1" else ("Methods" if fig_num == "2" else "Results")
+                paper_section = "Introduction" if fig_num == "1" else ("Materials and Methods" if fig_num == "2" else "Results and Discussion")
         inferred_category = {
             "Introduction": "background",
             "Methods": "method",
             "Materials and Methods": "method",
+            "Computational Methods": "method",
             "Experimental": "method",
             "Results": "data",
             "Results and Discussion": "data",
