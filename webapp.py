@@ -27,14 +27,19 @@ def _records():
     with PLAYTEST_JSON.open(encoding="utf-8") as handle:
         payload = json.load(handle)
 
+    papers = payload.get("papers", {}) if isinstance(payload, dict) else {}
     rows = payload.get("figures", []) if isinstance(payload, dict) else payload
     if not isinstance(rows, list):
         raise ValueError("data/playtest/figures.json must contain a list of figures.")
 
     result = []
-    for row in rows:
-        if not isinstance(row, dict):
+    for raw_row in rows:
+        if not isinstance(raw_row, dict):
             continue
+        row = dict(raw_row)
+        paper = papers.get(row.get("paper_id"), {}) if isinstance(papers, dict) else {}
+        for key, value in paper.items():
+            row.setdefault(key, value)
 
         image_name = str(row.get("image", "")).strip()
         image_url = ""
@@ -70,7 +75,7 @@ def _records():
         result.append({
             "figure_uid": row.get("figure_id", ""),
             "figure_id": row.get("figure_id", ""),
-            "figure_label": row.get("figure_id", ""),
+            "figure_label": f"Figure {row.get('original_figure_number')}" if row.get("original_figure_number") else row.get("figure_id", ""),
             "image_url": image_url,
             "paper_title": row.get("paper_title", "Untitled paper"),
             "authors": authors,
