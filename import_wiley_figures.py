@@ -43,7 +43,7 @@ def main() -> None:
 
     image_by_number = {}
     for path in args.images.iterdir():
-        match = re.fullmatch(r"app56784-fig-(\\d{4})-m\\.(jpg|jpeg|png|webp)", path.name, re.I)
+        match = re.fullmatch(r"app56784-fig-(\d{4})-m\\.(jpg|jpeg|png|webp)", path.name, re.I)
         if match:
             image_by_number[int(match.group(1))] = path
 
@@ -86,7 +86,7 @@ def main() -> None:
         row["image"] = destination.name
 
     raw = json.dumps(payload, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    MANIFEST.write_text(base64.b64encode(gzip.compress(raw, mtime=0)).decode("ascii") + "\\n",
+    MANIFEST.write_text(base64.b64encode(gzip.compress(raw, mtime=0)).decode("ascii") + "\n",
                         encoding="ascii")
 
     print(f"Imported {len(matches)} Wiley figures into {IMAGE_DEST}")
