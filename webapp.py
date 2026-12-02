@@ -1,7 +1,7 @@
-"""Serve the local FigureLab gallery and its JSONL/image API.
+"""Serve the curated, manually labeled FigureLab playtest library.
 
 Run with: python webapp.py
-The server binds to localhost by default; it is intended for local prototyping.
+Playtest data lives in data/playtest/ and is independent of the PMC pipeline.
 """
 
 import argparse
@@ -11,29 +11,79 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
-from config import CHARACTERIZED_JSONL, DATA_DIR, FIGURES_JSONL, PROJECT_ROOT
-from utils import read_jsonl
-
+from config import DATA_DIR, PROJECT_ROOT
 
 WEB_DIR = PROJECT_ROOT / "web"
+PLAYTEST_DIR = DATA_DIR / "playtest"
+PLAYTEST_JSON = PLAYTEST_DIR / "figures.json"
+PLAYTEST_IMAGES = PLAYTEST_DIR / "images"
 
 
 def _records():
-    source = CHARACTERIZED_JSONL if CHARACTERIZED_JSONL.exists() else FIGURES_JSONL
-    if not source.exists():
+    """Load manually curated records and adapt them to the gallery's UI schema."""
+    if not PLAYTEST_JSON.exists():
         return []
-    rows = read_jsonl(source)
+
+    with PLAYTEST_JSON.open(encoding="utf-8") as handle:
+        payload = json.load(handle)
+
+    rows = payload.get("figures", []) if isinstance(payload, dict) else payload
+    if not isinstance(rows, list):
+        raise ValueError("data/playtest/figures.json must contain a list of figures.")
+
     result = []
     for row in rows:
-        record = dict(row)
-        paths = record.get("image_paths") or []
-        if not paths and record.get("primary_image_path"):
-            paths = [record["primary_image_path"]]
-        image_path = paths[0] if paths else ""
-        record["image_url"] = (
-            "/api/image?path=" + image_path if image_path else ""
-        )
-        result.append(record)
+        if not isinstance(row, dict):
+            continue
+
+        image_name = str(row.get("image", "")).strip()
+        image_url = ""
+        if image_name:
+            # Only allow a filename, never an arbitrary filesystem path.
+            if Path(image_name).name != image_name:
+                raise ValueError(
+                    f"Image for {row.get('figure_id', 'unknown figure')} "
+                    "must be a filename inside data/playtest/images/."
+                )
+            image_url = "/api/image?file=" + image_name
+
+        category = str(row.get("category", "other")).strip().lower()
+        figure_characterization = {
+            "paper_figure_category": category or "other",
+            "visual_types": row.get("visual_type", []) or [],
+            "chart_types": row.get("chart_type", []) or [],
+            "experimental_techniques": row.get("technique", []) or [],
+            "visualization_purposes": row.get("purpose", []) or [],
+            "description": row.get("description", "") or "",
+            "panel_count": row.get("panel_count"),
+            "style_tags": row.get("keywords", []) or [],
+        }
+        paper_characterization = {
+            "research_fields": row.get("research_field", []) or [],
+            "subfields": row.get("subfields", []) or [],
+        }
+
+        authors = row.get("authors", [])
+        if isinstance(authors, str):
+            authors = [authors] if authors else []
+
+        result.append({
+            "figure_uid": row.get("figure_id", ""),
+            "figure_id": row.get("figure_id", ""),
+            "figure_label": row.get("figure_id", ""),
+            "image_url": image_url,
+            "paper_title": row.get("paper_title", "Untitled paper"),
+            "authors": authors,
+            "journal": row.get("journal", ""),
+            "publication_year": row.get("year", ""),
+            "caption": row.get("caption", ""),
+            "section": row.get("section", ""),
+            "doi": row.get("doi", ""),
+            "source_url": row.get("source_url", ""),
+            "figure_characterization": figure_characterization,
+            "paper_characterization": paper_characterization,
+        })
+
     return result
 
 
@@ -44,21 +94,21 @@ class FigureLabHandler(SimpleHTTPRequestHandler):
     def do_GET(self):
         parsed = urlparse(self.path)
         if parsed.path == "/api/health":
-            return self._json({"ok": True, "data_dir": str(DATA_DIR)})
+            return self._json({
+                "ok": True,
+                "source": "curated_playtest",
+                "figure_file": str(PLAYTEST_JSON),
+            })
         if parsed.path == "/api/figures":
             records = _records()
             return self._json({
                 "figures": records,
                 "count": len(records),
-                "source": (
-                    "characterized"
-                    if CHARACTERIZED_JSONL.exists()
-                    else "extracted"
-                ),
+                "source": "curated_playtest",
             })
         if parsed.path == "/api/image":
             params = parse_qs(parsed.query)
-            value = params.get("path", [""])[0]
+            value = params.get("file", [""])[0]
             return self._image(value)
         return super().do_GET()
 
@@ -71,28 +121,27 @@ class FigureLabHandler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def _image(self, value):
-        if not value:
-            self.send_error(404, "No image path supplied")
+    def _image(self, filename):
+        if not filename or Path(filename).name != filename:
+            self.send_error(404, "Invalid image filename")
             return
-        candidate = Path(value)
-        if not candidate.is_absolute():
-            candidate = PROJECT_ROOT / candidate
+        candidate = (PLAYTEST_IMAGES / filename).resolve()
         try:
-            resolved = candidate.resolve()
-            resolved.relative_to(DATA_DIR.resolve())
+            candidate.relative_to(PLAYTEST_IMAGES.resolve())
         except (ValueError, OSError):
-            self.send_error(403, "Image path is outside the data directory")
+            self.send_error(403, "Image path is outside the playtest image directory")
             return
-        if not resolved.is_file():
-            self.send_error(404, "Image file not found")
+        if not candidate.is_file():
+            self.send_error(404, "Playtest image not found")
             return
-        content_type = mimetypes.guess_type(str(resolved))[0] or "application/octet-stream"
+
+        content_type = mimetypes.guess_type(str(candidate))[0] or "application/octet-stream"
         try:
-            body = resolved.read_bytes()
+            body = candidate.read_bytes()
         except OSError:
             self.send_error(404, "Unable to read image")
             return
+
         self.send_response(200)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -105,16 +154,23 @@ class FigureLabHandler(SimpleHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Run the local FigureLab gallery.")
+    parser = argparse.ArgumentParser(description="Run the FigureLab playtest gallery.")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8000)
     args = parser.parse_args()
 
     if not WEB_DIR.exists():
         raise SystemExit(f"Frontend folder not found: {WEB_DIR}")
+
+    PLAYTEST_IMAGES.mkdir(parents=True, exist_ok=True)
+    if not PLAYTEST_JSON.exists():
+        PLAYTEST_JSON.parent.mkdir(parents=True, exist_ok=True)
+        PLAYTEST_JSON.write_text("[]\n", encoding="utf-8")
+
     server = ThreadingHTTPServer((args.host, args.port), FigureLabHandler)
-    print(f"FigureLab is running at http://{args.host}:{args.port}")
-    print(f"Reading figure data from: {CHARACTERIZED_JSONL}")
+    print(f"FigureLab playtest is running at http://{args.host}:{args.port}")
+    print(f"Reading manually curated figures from: {PLAYTEST_JSON}")
+    print("No PMC extraction or AI classification is used by the website.")
     print("Press Ctrl+C to stop.")
     try:
         server.serve_forever()
