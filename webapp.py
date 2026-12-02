@@ -82,17 +82,32 @@ def _records():
                 paper_section = "Materials and Methods" if fig_num == "1" else "Results and Discussion"
             elif doi == "10.3390/app122312251":
                 paper_section = "Introduction" if fig_num == "1" else ("Materials and Methods" if fig_num == "2" else "Results and Discussion")
-        inferred_category = {
-            "Introduction": "background",
-            "Methods": "method",
-            "Materials and Methods": "method",
-            "Computational Methods": "method",
-            "Experimental": "method",
-            "Results": "data",
-            "Results and Discussion": "data",
-            "Discussion": "data",
-        }.get(paper_section, "other")
-        category = str(row.get("category") or inferred_category).strip().lower()
+        section_key = " ".join(paper_section.casefold().replace("&", "and").split())
+        if section_key.startswith("introduction") or section_key.startswith("background"):
+            inferred_category = "background"
+        elif any(token in section_key for token in ("method", "experimental", "materials")):
+            inferred_category = "method"
+        elif any(token in section_key for token in ("result", "discussion", "conclusion")):
+            inferred_category = "data"
+        else:
+            inferred_category = "other"
+
+        # Older manifest rows may contain the placeholder "other". Prefer
+        # the section-derived label in that case. Normalize display variants
+        # so the category filter always receives one of its canonical IDs.
+        raw_category = str(row.get("category") or "").strip().casefold()
+        aliases = {
+            "background": "background", "introduction": "background",
+            "method": "method", "methods": "method", "materials and methods": "method",
+            "data": "data", "result": "data", "results": "data", "results and discussion": "data",
+            "example": "example", "examples": "example",
+            "prompt": "prompt", "prompts": "prompt",
+            "table": "table", "tables": "table",
+            "other": "other", "unclassified": "other", "": inferred_category,
+        }
+        category = aliases.get(raw_category, inferred_category)
+        if category == "other" and inferred_category != "other":
+            category = inferred_category
         figure_characterization = {
             "paper_figure_category": category or "other",
             "visual_types": row.get("visual_type", []) or [],
