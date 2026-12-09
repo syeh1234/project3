@@ -10,7 +10,7 @@
 <body>
 <header class="topbar">
  <a class="brand" href="/" aria-label="FigureLab home"><span class="brand-mark"><i></i><i></i><i></i><i></i></span><span>Figure<span>Lab</span></span></a>
- <div class="top-actions"><span class="library-state"><i></i> Local library</span><button class="quiet-button" id="refreshButton" title="Refresh library">↻</button></div>
+ <div class="top-actions"><a class="my-folders-link" href="/folders.html">My Folders</a><span class="library-state"><i></i> Local library</span><button class="quiet-button" id="refreshButton" title="Refresh library">↻</button></div>
 </header>
 <main>
  <section class="search-area">
@@ -44,5 +44,5 @@
  <div class="lightbox-layout"><div class="lightbox-image" id="lightboxImage"></div><aside class="lightbox-info" id="lightboxInfo"></aside></div>
  <div class="lightbox-counter" id="lightboxCounter"></div>
 </div>
-<script src="/app.js"></script>
+<div class="folder-modal hidden" id="folderModal" role="dialog" aria-modal="true" aria-labelledby="folderModalTitle"><div class="folder-modal-card"><button class="folder-modal-close" id="folderModalClose" aria-label="Close">×</button><div class="eyebrow">SAVE FIGURE</div><h2 id="folderModalTitle">Add to a folder</h2><p id="folderModalFigure" class="folder-modal-caption"></p><label class="folder-field-label" for="folderSelect">Choose an existing folder</label><select id="folderSelect"><option value="">Select a folder…</option></select><button class="primary-action" id="saveToFolderButton">Save figure</button><div class="folder-modal-divider"><span>or create a new folder</span></div><div class="folder-create-row"><input id="newFolderName" type="text" maxlength="60" placeholder="Folder name"><button class="primary-action" id="createFolderSaveButton">Create & save</button></div><p class="folder-modal-message" id="folderModalMessage" aria-live="polite"></p></div></div><script src="/app.js"></script>
 </body></html>
