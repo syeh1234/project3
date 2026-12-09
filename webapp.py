@@ -115,6 +115,10 @@ def _records():
             "experimental_techniques": row.get("technique", []) or [],
             "visualization_purposes": row.get("purpose", []) or [],
             "description": row.get("description", "") or "",
+            "variables": row.get("variables", []) or [],
+            "x_axis": row.get("x_axis") or row.get("x_axis_label"),
+            "y_axis": row.get("y_axis") or row.get("y_axis_label"),
+            "other_variables": row.get("other_variables", []) or [],
             "panel_count": row.get("panel_count"),
             "style_tags": row.get("keywords", []) or [],
         }
